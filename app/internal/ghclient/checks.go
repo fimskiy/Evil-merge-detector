@@ -12,6 +12,13 @@ import (
 
 const checkName = "Evil Merge Detector"
 
+const (
+	// maxSummaryLen is GitHub's limit for a check run summary.
+	maxSummaryLen = 65535
+	// truncationReserve leaves room for the "not shown" notice.
+	truncationReserve = 100
+)
+
 func CreateCheckRun(ctx context.Context, client *github.Client, owner, repo, headSHA string) (int64, error) {
 	run, _, err := client.Checks.CreateCheckRun(ctx, owner, repo, github.CreateCheckRunOptions{
 		Name:    checkName,
@@ -78,15 +85,23 @@ func SkipCheckRun(ctx context.Context, client *github.Client, owner, repo string
 
 func buildSummary(result *models.ScanResult) string {
 	var sb strings.Builder
+	total := countChanges(result)
 	fmt.Fprintf(&sb, "Found **%d** evil merge commit(s) with **%d** suspicious change(s).\n\n",
-		result.EvilMerges, countChanges(result))
+		result.EvilMerges, total)
 	fmt.Fprintf(&sb, "| Severity | Commit | File | Detail |\n")
 	fmt.Fprintf(&sb, "|----------|--------|------|--------|\n")
+	listed := 0
 	for _, r := range result.Reports {
 		for _, ec := range r.EvilChanges {
 			sev := ec.Severity.String()
-			fmt.Fprintf(&sb, "| %s | `%s` | `%s` | %s |\n",
+			row := fmt.Sprintf("| %s | `%s` | `%s` | %s |\n",
 				sev, r.ShortHash, ec.FilePath, ec.Detail)
+			if sb.Len()+len(row) > maxSummaryLen-truncationReserve {
+				fmt.Fprintf(&sb, "\n...and %d more change(s) not shown.\n", total-listed)
+				return sb.String()
+			}
+			sb.WriteString(row)
+			listed++
 		}
 	}
 	return sb.String()
