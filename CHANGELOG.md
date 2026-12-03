@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **GitHub App**
 - Check runs failed on Info-severity findings (legitimate merge-conflict resolutions), unlike the GitHub Action's `fail-on=warning` default — the App now uses the same threshold, so ordinary conflict resolutions no longer fail PR checks
+- Check runs with very many findings were never completed because the summary exceeded GitHub's 65535-character limit — the table is now truncated with a count of omitted changes
 
 ### Changed
 
